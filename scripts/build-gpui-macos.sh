@@ -53,6 +53,8 @@ Environment:
                        Outside CI the cargo builds take a build-lane slot (scripts/agent/locked cargo);
                        scripts/agent/run --artifact <out> sends the whole build to CI when every slot is busy
   ARDIACORE_FRAMEWORK  Framework to bundle when --framework isn't given
+  ARDIA_ARCH           arm64 (the default) or x86_64: x86_64 builds for Intel Macs
+                       (cargo --target x86_64-apple-darwin, the engine in out/Release_GN_x64)
   ARDIACORE_ENGINE_COMMIT
                        Commit whose engine key picks the prebuilt (default HEAD)
   ARDIA_ENGINE_CACHE   Where prebuilt engines are kept, one folder per key
@@ -140,6 +142,12 @@ target_dir="${CARGO_TARGET_DIR:-$repo/target}"
 [[ "$target_dir" == /* ]] || target_dir="$repo/$target_dir"
 profile="debug"
 cargo_flags=(build -p ardia-app)
+arch="${ARDIA_ARCH:-arm64}"
+case "$arch" in
+  arm64) triple_dir="" gn_out=Release_GN_arm64 ;;
+  x86_64) triple_dir="x86_64-apple-darwin/" gn_out=Release_GN_x64 cargo_flags+=(--target x86_64-apple-darwin) ;;
+  *) fail "ARDIA_ARCH is arm64 or x86_64, got $arch" ;;
+esac
 if [[ $release -eq 1 ]]; then
   profile="release"
   cargo_flags+=(--release)
@@ -147,8 +155,8 @@ fi
 if [[ $test_build -eq 1 ]]; then
   cargo_flags+=(--features test-build)
 fi
-binary="$target_dir/$profile/ardia"
-plugin_host="$target_dir/$profile/ardia-plugin-host"
+binary="$target_dir/$triple_dir$profile/ardia"
+plugin_host="$target_dir/$triple_dir$profile/ardia-plugin-host"
 out="${out:-$repo/target/gpui-app}"
 [[ "$out" == /* ]] || out="$PWD/$out"
 out="${out%/}"
@@ -157,7 +165,7 @@ staging_root=""
 swap_lock="$out/.ardia-app-swap"
 holding_swap=0
 framework_name="Chromium Framework.framework"
-default_framework="$HOME/chromium-build/chromium_git/chromium/src/out/Release_GN_arm64/$framework_name"
+default_framework="$HOME/chromium-build/chromium_git/chromium/src/out/$gn_out/$framework_name"
 engine_cache="${ARDIA_ENGINE_CACHE:-$HOME/Library/Caches/ardia-engines}"
 prebuilt_repo="${ARDIACORE_PREBUILT_REPO:-ardia-browser/ardia}"
 prebuilt_table="packages/ardiacore/prebuilt-engines.tsv"
@@ -325,6 +333,7 @@ if [[ $skip_build -eq 0 ]]; then
   [[ -z "${CI:-}" && -x "$repo/scripts/agent/locked" ]] && slot=("$repo/scripts/agent/locked" cargo --wait 1500 --)
   host_flags=(build -p ardia-plugin-host)
   [[ $release -eq 1 ]] && host_flags+=(--release)
+  [[ "$arch" == x86_64 ]] && host_flags+=(--target x86_64-apple-darwin)
   run ${slot[@]+"${slot[@]}"} env CARGO_TARGET_DIR="$target_dir" cargo "${cargo_flags[@]}" --manifest-path "$repo/Cargo.toml"
   run ${slot[@]+"${slot[@]}"} env CARGO_TARGET_DIR="$target_dir" cargo "${host_flags[@]}" --manifest-path "$repo/packages/plugin-broker/Cargo.toml"
 fi

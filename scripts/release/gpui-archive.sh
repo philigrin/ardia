@@ -119,9 +119,10 @@ PY
 plutil -lint -s "$plist" || die "the GPUI app's Info.plist doesn't read"
 
 echo "==> Symbols"
-dsym_src="$target/release/ardia.dSYM"
+triple_dir=""; [ "${ARDIA_ARCH:-arm64}" = x86_64 ] && triple_dir="x86_64-apple-darwin/"
+dsym_src="$target/${triple_dir}release/ardia.dSYM"
 if [ ! -d "$dsym_src" ]; then
-  dsymutil "$target/release/ardia" -o "$work/ardia.dSYM" > "$dist/dsymutil.log" 2>&1 || die "no ardia.dSYM and dsymutil failed ($dist/dsymutil.log)"
+  dsymutil "$target/${triple_dir}release/ardia" -o "$work/ardia.dSYM" > "$dist/dsymutil.log" 2>&1 || die "no ardia.dSYM and dsymutil failed ($dist/dsymutil.log)"
   dsym_src="$work/ardia.dSYM"
 fi
 dsym="$archive/dSYMs/Ardia.app.dSYM"
